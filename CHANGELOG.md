@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-20
+
 ### Added
 
 - Prebuilt binaries for macOS (Apple silicon and Intel), Linux (x86_64 and arm64) and Windows, attached to each

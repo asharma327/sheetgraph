@@ -45,7 +45,7 @@ fn resolve(wb: &Workbook, a1: &str, default_sheet: Option<usize>) -> Result<(usi
         None => default_sheet.ok_or_else(|| anyhow!("range needs a sheet: Sheet!{a1}"))?,
     };
     let sh = &wb.sheets[si];
-    Ok((si, rect.clamp_to(sh.grid_rows.max(1), sh.grid_cols.max(1))))
+    Ok((si, rect.within_grid(sh.grid_rows.max(1), sh.grid_cols.max(1))))
 }
 
 fn group_of(a: &Analysis, si: usize, r: u32, c: u32) -> Option<usize> {

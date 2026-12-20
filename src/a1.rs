@@ -39,7 +39,7 @@ impl Rect {
         Rect { r0: self.r0.min(o.r0), c0: self.c0.min(o.c0), r1: self.r1.max(o.r1), c1: self.c1.max(o.c1) }
     }
     /// Clamp open edges to a concrete grid size.
-    pub fn clamp_to(&self, rows: u32, cols: u32) -> Rect {
+    pub fn within_grid(&self, rows: u32, cols: u32) -> Rect {
         Rect {
             r0: self.r0.min(rows.saturating_sub(1)),
             c0: self.c0.min(cols.saturating_sub(1)),

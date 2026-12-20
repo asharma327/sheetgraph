@@ -47,7 +47,7 @@ Notation:
 - Notes read `Author: text`, with replies after `↳`. `## Comments` lists Google Drive comments; those not tied to a cell name the text the commented cell showed.
 - Formatting lines name cell styles (`style "Input"` marks intended inputs, `"Calculation"` computed cells) and borders (`border bottom double` is usually a totals line).
 - The lines under the title are file settings. `calculation: manual` means stored values may be stale; `iterative` means circular references are intended, not errors.
-- Text ending `…(22,309 chars)` was cut short: the cell holds that much more. `✎ long text` lists a sheet's longest cells; `sheetgraph cells <dir> "Sheet!B59"` on one cell prints all of it.
+- Text ending `…(22,309 chars)` was cut short: the cell holds that much more. A bare `…` means the cell is under 100 characters. `✎ long text` lists a sheet's longest cells; `sheetgraph cells <dir> "Sheet!B59"` on one cell prints all of it.
 - `▣` lines are pictures in cells and data types (stocks, places, people chips); `[image: …]` in a cell is a picture, not text. Pictures name their image file (`· media/image3.png`, in the workbook's folder): open it to see the picture. `✎ mixed formatting` shows runs as `[text]{bold fg#FF0000}`. `unlocked cells` are the inputs a protected sheet leaves editable.
 - Shape lines (`button "Run roll-up" at G9:H10 → runs RollUp`, `text box "…"`) are things drawn over the grid; text boxes often hold instructions.
 - Scripts: one line per macro with its trigger, what it `writes` and `uses`, and what it `calls`. `,…` means more cells whose address is built at run time; `(not in file)` is a sheet the macro creates. Values a macro writes are pasted values in the sheet, not formulas: check here before calling a number hardcoded.

@@ -11,9 +11,9 @@ All notable changes to this project are documented here. The format follows
 - Image files are saved to `<dir>/media/` (`--no-media` skips them) and listed in workbook.json.gz
   (`Workbook.media`); pictures over the grid and in cells name their file (`Shape.image`, `CellObject.target`), in
   REPORT.md too.
-- Cell text the report cuts short says how long it really is (`Lorem ipsum…(22,309 chars)`), and each sheet lists
-  its cells over 300 characters with the command that prints one in full. `sheetgraph cells` on a single cell prints
-  all of its text.
+- Cell text over 100 characters that the report cuts short says how long it really is
+  (`Lorem ipsum…(22,309 chars)`), and each sheet lists its cells over 300 characters with the command that prints one
+  in full. `sheetgraph cells` on a single cell prints all of its text.
 
 ## [0.2.0] - 2026-12-20
 

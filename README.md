@@ -133,7 +133,7 @@ sheetgraph-out/
   <workbook>/media/           the workbook's image files (image1.png, …); --no-media skips them
 ```
 
-Text longer than the report has room for is cut short with its real length, `Lorem ipsum…(22,309 chars)`, and each sheet lists its cells over 300 characters with the command that prints one in full. Pictures name their file in `media/`.
+Text longer than the report has room for is cut short with its real length, `Lorem ipsum…(22,309 chars)` (a bare `…` means under 100 characters), and each sheet lists its cells over 300 characters with the command that prints one in full. Pictures name their file in `media/`.
 
 REPORT.md contains, per workbook: sheet list with used ranges and sheet→sheet data flow; external links (IMPORTRANGE / IMPORTDATA / … with targets resolved from cells, Excel links to other workbooks, refs to deleted sheets, Connected-Sheets data sources); dropdowns, validation and conditional formats that read another sheet; named ranges, with the sheet a local name belongs to and which names are LAMBDA functions; function census incl. **non-builtin functions** (Apps Script custom functions / Named Functions / VBA UDFs), dynamic refs (INDIRECT/OFFSET) and volatile functions; scripts (VBA modules from xlsm; Apps Script on request), with each procedure's trigger (`Workbook_Open`, `Worksheet_Change`, `onEdit`), the sheets and ranges it writes and uses, the procedures it calls, and the formula cells that call it as a function; modules with no code (the empty one Excel gives every sheet) are counted, not listed; developer metadata (left by add-ons/integrations).
 

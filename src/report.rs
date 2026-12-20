@@ -66,16 +66,19 @@ pub fn trunc(s: &str, n: usize) -> String {
     }
 }
 
-/// Like [`trunc`], for cell text: a cut text says how long it really is, so
-/// a preview of a long cell isn't mistaken for all of it.
+/// Like [`trunc`], for cell text: a cut text over [`MARK_LEN`] chars says how
+/// long it really is, so a preview of a long cell isn't mistaken for all of it.
 pub fn clip(s: &str, n: usize) -> String {
     let len = s.chars().count();
-    if len <= n {
+    if len <= n || len <= MARK_LEN {
         trunc(s, n)
     } else {
         format!("{}({} chars)", trunc(s, n), thousands(len as u64))
     }
 }
+
+/// Text cut shorter than this goes unmarked: `…` alone means a little more.
+pub const MARK_LEN: usize = 100;
 
 /// 22309 → `22,309`.
 pub fn thousands(n: u64) -> String {

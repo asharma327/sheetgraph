@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Image files are saved to `<dir>/media/` (`--no-media` skips them) and listed in workbook.json.gz
+  (`Workbook.media`); pictures over the grid and in cells name their file (`Shape.image`, `CellObject.target`), in
+  REPORT.md too.
+- Cell text the report cuts short says how long it really is (`Lorem ipsum…(22,309 chars)`), and each sheet lists
+  its cells over 300 characters with the command that prints one in full. `sheetgraph cells` on a single cell prints
+  all of its text.
+
+## [0.2.0] - 2026-12-20
+
+### Added
+
 - Prebuilt binaries for macOS (Apple silicon and Intel), Linux (x86_64 and arm64) and Windows, attached to each
   GitHub release by `.github/workflows/release.yml`.
 - `install.sh`, a one-line installer for macOS and Linux that downloads the latest release binary.

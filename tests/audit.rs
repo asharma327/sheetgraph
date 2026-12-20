@@ -138,7 +138,7 @@ fn cells() {
 
     let photo = at(inp, "P2");
     let obj = photo.obj.as_ref().expect("picture in cell");
-    assert_eq!((obj.kind.as_str(), obj.text.as_deref(), obj.target.as_deref()), ("image", Some("Product photo"), Some("xl/media/photo.png")));
+    assert_eq!((obj.kind.as_str(), obj.text.as_deref(), obj.target.as_deref()), ("image", Some("Product photo"), Some("media/photo.png")));
     assert_eq!((&photo.v, photo.display().as_str()), (&Value::Empty, "[image: Product photo]"), "not #VALUE!");
 
     let stock = at(inp, "Q2");
@@ -280,10 +280,13 @@ fn report() {
         " P=[image: Product photo] Q=Microsoft Corp\n",
         "unlocked cells (editable when the sheet is protected): L2\n",
         "formulas hidden when protected: L3\n",
-        "▣ pictures in cells (1): P2 \"Product photo\"\n",
+        "▣ pictures in cells (1): P2 \"Product photo\" · media/photo.png\n",
         "▣ data types (linked records) (1): Q2 \"Microsoft Corp\" {Name=Microsoft Corporation, Price=412.5, Exchange=NASDAQ}\n",
         "F2: Total [due]{bold fg#FF0000}\n",
-        "picture Logo at D2:E6 — Company logo\n",
+        "picture Logo at D2:E6 — Company logo · media/logo.png\n",
+        "2 image files saved in media/ (138 B)\n",
+        "  1: A=salary bands: band A pa…(1,244 chars)\n",
+        "✎ long text (1 cells over 300 chars); read one in full with `sheetgraph cells <dir> \"Secret!A1\"`\nA1 1,244 chars\n",
         "text box \"Rates update on the 1st of each month\" at G2:I4\n",
         "button \"Run roll-up\" at G9:H10 → runs RollUp\n",
         "5. Secret [very hidden]",
@@ -307,4 +310,41 @@ fn report() {
     }
     assert!(!r.contains("hunter2"));
     assert!(!r.contains("not extracted: images"));
+}
+
+#[test]
+fn long_text() {
+    let wb = load();
+    let a = analyze(&wb);
+    let full = "salary bands: ".to_string() + &"band A pays 50,000 to 60,000; ".repeat(41);
+    // `cells` on one cell gives its whole text; elsewhere a preview says how long it is.
+    let one = sheetgraph::query::cells(&wb, &a, "Secret!A1", 10).unwrap();
+    assert!(one.contains(&format!("full text (1,244 chars):\n{full}\n")), "{one}");
+    let t = sheetgraph::query::trace(&wb, &a, "Secret!A1", 1, true, true, None).unwrap();
+    assert!(t.contains("band …(1,244 chars)") && !t.contains("full text"), "{t}");
+}
+
+#[test]
+fn media() {
+    let wb = load();
+    let files: Vec<(&str, u64, bool)> = wb.media.iter().map(|m| (m.path.as_str(), m.bytes, m.data.len() as u64 == m.bytes)).collect();
+    assert_eq!(files, [("media/logo.png", 69, true), ("media/photo.png", 69, true)]);
+    let logo = sheet(&wb, "Objects").shapes.iter().find(|x| x.kind == "picture").unwrap();
+    assert_eq!(logo.image.as_deref(), Some("media/logo.png"));
+
+    // Saved next to workbook.json.gz; a reload still lists them.
+    let out = std::env::temp_dir().join(format!("sheetgraph-audit-media-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let a = analyze(&wb);
+    let rep = sheetgraph::report::render(&wb, &a, &sheetgraph::report::Opts::default());
+    let dir = sheetgraph::store::save(&out, &wb, &a, &rep).unwrap().0;
+    assert_eq!(std::fs::read(dir.join("media/logo.png")).unwrap(), wb.media[0].data);
+    let back = sheetgraph::store::load(&dir).unwrap();
+    assert_eq!(back.media.iter().map(|m| (m.path.as_str(), m.bytes)).collect::<Vec<_>>(), [("media/logo.png", 69), ("media/photo.png", 69)]);
+    // Saving without them clears what an earlier run left.
+    let mut bare = wb.clone();
+    bare.media.clear();
+    sheetgraph::store::save(&out, &bare, &a, &rep).unwrap();
+    assert!(!dir.join("media").exists());
+    let _ = std::fs::remove_dir_all(&out);
 }

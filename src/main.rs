@@ -27,6 +27,9 @@ enum Cmd {
         /// Render the report without truncation.
         #[arg(long)]
         full: bool,
+        /// Don't save the workbook's image files to <dir>/media/.
+        #[arg(long)]
+        no_media: bool,
     },
     /// Re-render one sheet's section (use --full for every formula group and column).
     Sheet {
@@ -97,7 +100,7 @@ fn emit(s: &str) -> Result<()> {
 
 fn main() -> Result<()> {
     match Cli::parse().cmd {
-        Cmd::Extract { sources, out, creds, apps_script, full } => {
+        Cmd::Extract { sources, out, creds, apps_script, full, no_media } => {
             std::fs::create_dir_all(&out)?;
             let needs_google = !apps_script.is_empty()
                 || sources.iter().any(|s| !std::path::Path::new(s).exists() && sheetgraph::is_google_sheet(s));
@@ -137,6 +140,9 @@ fn main() -> Result<()> {
                         Ok(s) => wb.scripts.extend(s),
                         Err(e) => wb.warnings.push(format!("apps script {id}: {e}")),
                     }
+                }
+                if no_media {
+                    wb.media.clear();
                 }
                 let t1 = Instant::now();
                 let a = analyze::analyze(&wb);

@@ -10,7 +10,7 @@
       "name": "sheetgraph",
       "source": "./",
       "description": "Read Excel, CSV and Google Sheets with sheetgraph: a short report plus a formula graph instead of every cell.",
-      "version": "0.2.0"
+      "version": "0.2.1"
     }
   ]
 }

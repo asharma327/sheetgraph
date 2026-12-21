@@ -40,6 +40,10 @@ pub struct Workbook {
     /// comments). Excel comments are cell notes ([`Cell::note`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub comments: Vec<Comment>,
+    /// Image files in the source (pictures, in-cell pictures, header logos),
+    /// saved under `media/` next to workbook.json.gz.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media: Vec<MediaFile>,
     /// Anything the backend could not extract, so consumers know what is missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
@@ -274,7 +278,7 @@ pub struct CellObject {
     /// Alt text of a picture, or the data type's display name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
-    /// Picture file inside the package, or a chip's URL / email.
+    /// A picture's image file ([`MediaFile::path`]), or a chip's URL / email.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
     /// A data type's fields (`Price = 412.5`, `Population = 67750000`).
@@ -604,6 +608,17 @@ pub struct Connection {
     pub refresh_on_open: bool,
 }
 
+/// An image file from the source.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct MediaFile {
+    /// Where it's saved, relative to the extraction folder: `media/image1.png`.
+    pub path: String,
+    pub bytes: u64,
+    /// The file itself, until it's written out.
+    #[serde(skip)]
+    pub data: Vec<u8>,
+}
+
 /// Something drawn over the grid.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Shape {
@@ -626,6 +641,9 @@ pub struct Shape {
     /// Cell a form control reads and writes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub linked_cell: Option<String>,
+    /// A picture's image file ([`MediaFile::path`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

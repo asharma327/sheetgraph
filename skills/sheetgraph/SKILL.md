@@ -47,14 +47,15 @@ Notation:
 - Notes read `Author: text`, with replies after `↳`. `## Comments` lists Google Drive comments; those not tied to a cell name the text the commented cell showed.
 - Formatting lines name cell styles (`style "Input"` marks intended inputs, `"Calculation"` computed cells) and borders (`border bottom double` is usually a totals line).
 - The lines under the title are file settings. `calculation: manual` means stored values may be stale; `iterative` means circular references are intended, not errors.
-- `▣` lines are pictures in cells and data types (stocks, places, people chips); `[image: …]` in a cell is a picture, not text. `✎ mixed formatting` shows runs as `[text]{bold fg#FF0000}`. `unlocked cells` are the inputs a protected sheet leaves editable.
+- Text ending `…(22,309 chars)` was cut short: the cell holds that much more. A bare `…` means the cell is under 100 characters. `✎ long text` lists a sheet's longest cells; `sheetgraph cells <dir> "Sheet!B59"` on one cell prints all of it.
+- `▣` lines are pictures in cells and data types (stocks, places, people chips); `[image: …]` in a cell is a picture, not text. Pictures name their image file (`· media/image3.png`, in the workbook's folder): open it to see the picture. `✎ mixed formatting` shows runs as `[text]{bold fg#FF0000}`. `unlocked cells` are the inputs a protected sheet leaves editable.
 - Shape lines (`button "Run roll-up" at G9:H10 → runs RollUp`, `text box "…"`) are things drawn over the grid; text boxes often hold instructions.
 - Scripts: one line per macro with its trigger, what it `writes` and `uses`, and what it `calls`. `,…` means more cells whose address is built at run time; `(not in file)` is a sheet the macro creates. Values a macro writes are pasted values in the sheet, not formulas: check here before calling a number hardcoded.
 
 ## 4. Drill down for exact values (offline, fast)
 
 ```bash
-sheetgraph cells  sheetgraph-out/<wb> "'Sheet Name'!A1:F20"   # exact values, formulas, formats
+sheetgraph cells  sheetgraph-out/<wb> "'Sheet Name'!A1:F20"   # exact values, formulas, formats; one cell: its full text
 sheetgraph trace  sheetgraph-out/<wb> "Summary!B4" --depth 3  # precedents and dependents, across extracted workbooks
 sheetgraph find   sheetgraph-out/<wb> "VAT"                   # search text, formulas, names, notes, comments and macro code
 sheetgraph macro  sheetgraph-out/<wb> RollUp                  # a macro's code (no name: every macro and what it touches)

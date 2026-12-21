@@ -7,6 +7,7 @@
 //!   <slug>/graph.json           region-level dependency graph
 //!   <slug>/workbook.json.gz     every cell, for `sheetgraph cells|trace|find`
 //!   <slug>/meta.json            sizes and ids used by INDEX.md
+//!   <slug>/media/               image files from the workbook
 //! ```
 
 use crate::analyze::Analysis;
@@ -98,6 +99,18 @@ pub fn save(out: &Path, wb: &Workbook, a: &Analysis, report: &str) -> Result<(Pa
     w.flush()?;
     drop(w);
     gz.finish()?.flush()?;
+    // Image files replace whatever an earlier extraction saved.
+    let media = dir.join("media");
+    if media.exists() {
+        fs::remove_dir_all(&media)?;
+    }
+    for m in wb.media.iter().filter(|m| !m.data.is_empty()) {
+        let p = dir.join(&m.path);
+        if let Some(parent) = p.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(p, &m.data)?;
+    }
     save_derived(&dir, wb, a, report)
 }
 

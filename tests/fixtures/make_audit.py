@@ -171,7 +171,7 @@ def build() -> bytes:
     look.append(["b", 2])
     look.sheet_state = "hidden"
     sec = wb.create_sheet("Secret")
-    sec["A1"] = "salary bands"
+    sec["A1"] = "salary bands: " + "band A pays 50,000 to 60,000; " * 41  # long text: 1,244 chars
     sec.sheet_state = "veryHidden"
 
     # ---------------- Objects: layout, outline, gridlines (drawing parts added below)

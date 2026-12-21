@@ -8,13 +8,13 @@
 
 use crate::a1::{col_name, parse_pt, parse_rect, quote_sheet, Rect, OPEN};
 use crate::model::{fmt_num, outlines, push_sized, Value,
-    Calc, Cell, CellObject, Chart, CondFormat, Connection, ExternalLink, Filter, Interner, NamedRange, Pivot, Protected, Run, Script, Shape, Sheet, Style,
+    Calc, Cell, CellObject, Chart, CondFormat, Connection, ExternalLink, Filter, Interner, MediaFile, NamedRange, Pivot, Protected, Run, Script, Shape, Sheet, Style,
     Table, Validation, Workbook,
 };
 use anyhow::{anyhow, Result};
 use quick_xml::events::{BytesRef, BytesStart, Event};
 use quick_xml::Reader;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::File;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
@@ -95,7 +95,66 @@ pub fn enrich(path: &Path, wb: &mut Workbook) -> Result<()> {
     if !skipped.is_empty() {
         wb.warnings.push(format!("not extracted: {}", skipped.into_iter().collect::<Vec<_>>().join(", ")));
     }
+    wb.media = media(&mut pkg, &mut wb.sheets);
     Ok(())
+}
+
+/// Every image file in the package (pictures, in-cell pictures, header
+/// logos), with pictures pointed at where they're saved: `xl/media/image1.png`
+/// → `media/image1.png`.
+fn media(pkg: &mut Pkg, sheets: &mut [Sheet]) -> Vec<MediaFile> {
+    let in_cell = |c: &Cell| c.obj.as_ref().filter(|o| o.kind == "image").and_then(|o| o.target.clone());
+    let mut parts: BTreeSet<String> = pkg.names.iter().filter(|(k, _)| k.starts_with("xl/media/")).map(|(_, v)| v.clone()).collect();
+    for sh in sheets.iter() {
+        for p in sh.shapes.iter().filter_map(|x| x.image.clone()).chain(sh.cells.iter().filter_map(in_cell)) {
+            if let Some(stored) = pkg.names.get(&p.to_ascii_lowercase()) {
+                parts.insert(stored.clone());
+            }
+        }
+    }
+    if parts.is_empty() {
+        return Vec::new();
+    }
+    // Part (lower-cased) → saved path; names stay unique without case.
+    let mut saved: HashMap<String, String> = HashMap::new();
+    let mut taken: HashSet<String> = HashSet::new();
+    let mut out = Vec::new();
+    for p in parts {
+        let Some(data) = pkg.bytes(&p) else { continue };
+        let base = file_name(&p);
+        let mut path = format!("media/{base}");
+        let mut n = 2;
+        while !taken.insert(path.to_ascii_lowercase()) {
+            path = format!("media/{n}-{base}");
+            n += 1;
+        }
+        saved.insert(p.to_ascii_lowercase(), path.clone());
+        out.push(MediaFile { path, bytes: data.len() as u64, data });
+    }
+    let point = |x: &mut Option<String>| {
+        if let Some(path) = x.as_ref().and_then(|p| saved.get(&p.to_ascii_lowercase())) {
+            *x = Some(path.clone());
+        }
+    };
+    for sh in sheets {
+        for x in &mut sh.shapes {
+            point(&mut x.image);
+        }
+        for c in &mut sh.cells {
+            if let Some(o) = c.obj.as_mut().filter(|o| o.kind == "image") {
+                point(&mut o.target);
+            }
+        }
+    }
+    out
+}
+
+/// The last part of a package path, safe as a file name on any system: the
+/// file comes from whoever made the workbook.
+fn file_name(part: &str) -> String {
+    let base = part.rsplit('/').next().unwrap_or(part);
+    let clean: String = base.chars().map(|c| if c.is_alphanumeric() || "-_. ".contains(c) { c } else { '_' }).collect();
+    if clean.trim_matches(['.', ' ']).is_empty() { "image".into() } else { clean }
 }
 
 // ---------------------------------------------------------------- package
@@ -1108,19 +1167,27 @@ fn rich_values(pkg: &mut Pkg) -> Vec<Option<CellObject>> {
 
 /// Pictures, shapes and text boxes on a drawing part (charts are read apart).
 fn drawing_shapes(pkg: &mut Pkg, drawing: &str) -> Vec<Shape> {
+    let rels = pkg.rels(drawing);
     let Some(d) = pkg.node(drawing) else { return Vec::new() };
     let mut out = Vec::new();
     for a in d.kids.iter().filter(|k| k.name.ends_with("Anchor")) {
         let rect = anchor_rect(a);
         for k in &a.kids {
-            drawn(k, rect, &mut out);
+            drawn(k, rect, &rels, &mut out);
         }
     }
     out
 }
 
-fn drawn(k: &Node, anchor: Option<Rect>, out: &mut Vec<Shape>) {
+fn drawn(k: &Node, anchor: Option<Rect>, rels: &BTreeMap<String, Rel>, out: &mut Vec<Shape>) {
     let props = |nv: &str| k.child(nv).and_then(|n| n.child("cNvPr"));
+    // The image part a picture shows (`r:embed`; linked pictures have none).
+    let image = k
+        .child("blipFill")
+        .and_then(|b| b.child("blip"))
+        .and_then(|b| b.attr("embed"))
+        .and_then(|id| rels.get(id))
+        .map(|r| r.target.clone());
     let mut shape = |kind: &str, p: Option<&Node>, text: Option<String>| {
         let alt = p.and_then(|p| p.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
         let on_click = k.attr("macro").and_then(macro_name);
@@ -1135,6 +1202,7 @@ fn drawn(k: &Node, anchor: Option<Rect>, out: &mut Vec<Shape>) {
             alt,
             on_click,
             linked_cell: None,
+            image: if kind == "picture" { image.clone() } else { None },
         });
     };
     match k.name.as_str() {
@@ -1146,7 +1214,7 @@ fn drawn(k: &Node, anchor: Option<Rect>, out: &mut Vec<Shape>) {
         }
         "grpSp" => {
             for kid in &k.kids {
-                drawn(kid, anchor, out);
+                drawn(kid, anchor, rels, out);
             }
         }
         _ => {}
@@ -1212,6 +1280,7 @@ fn form_controls(pkg: &mut Pkg, part: &str) -> Vec<Shape> {
             alt: None,
             on_click: fmla("FmlaMacro").as_deref().and_then(macro_name),
             linked_cell: fmla("FmlaLink"),
+            image: None,
         });
     }
     out

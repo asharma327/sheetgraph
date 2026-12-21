@@ -6,7 +6,7 @@ use crate::a1::{cell_name, parse_ref, quote_sheet, Rect};
 use crate::analyze::{cells_in, cover, find_cell, sheet_index, sheet_span, Analysis, GRef, Group};
 use crate::formula::{lex, Lexed, RefTok};
 use crate::model::{Cell, Sheet, Workbook};
-use crate::report::trunc;
+use crate::report::{clip, thousands, trunc};
 use anyhow::{anyhow, Result};
 use std::collections::HashSet;
 use std::fmt::Write;
@@ -53,7 +53,7 @@ fn group_of(a: &Analysis, si: usize, r: u32, c: u32) -> Option<usize> {
 }
 
 fn describe_cell(wb: &Workbook, a: &Analysis, si: usize, c: &Cell) -> String {
-    let mut s = format!("{} = {}", cell_name(c.r, c.c), trunc(&c.display(), 80));
+    let mut s = format!("{} = {}", cell_name(c.r, c.c), clip(&c.display(), 80));
     if let Some(m) = merge_at(&wb.sheets[si], c.r, c.c) {
         let _ = write!(s, "  [merged {m}]");
     }
@@ -131,6 +131,11 @@ pub fn cells(wb: &Workbook, a: &Analysis, range: &str, limit: usize) -> Result<S
         }
         let _ = writeln!(s, "{}", describe_cell(wb, a, si, c));
         n += 1;
+        // Asked for one cell: give all of its text, not the preview.
+        let text = c.display();
+        if rect.area() == 1 && text.chars().count() > 80 {
+            let _ = writeln!(s, "full text ({} chars):\n{text}", thousands(text.chars().count() as u64));
+        }
     }
     // Cells under a merge whose top-left is outside the range show that cell.
     for m in sh.merges.iter().filter(|m| m.area() > 1 && m.intersects(&rect) && !rect.contains(m.r0, m.c0)) {

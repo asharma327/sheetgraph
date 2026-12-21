@@ -66,6 +66,41 @@ pub fn trunc(s: &str, n: usize) -> String {
     }
 }
 
+/// Like [`trunc`], for cell text: a cut text over [`MARK_LEN`] chars says how
+/// long it really is, so a preview of a long cell isn't mistaken for all of it.
+pub fn clip(s: &str, n: usize) -> String {
+    let len = s.chars().count();
+    if len <= n || len <= MARK_LEN {
+        trunc(s, n)
+    } else {
+        format!("{}({} chars)", trunc(s, n), thousands(len as u64))
+    }
+}
+
+/// Text cut shorter than this goes unmarked: `…` alone means a little more.
+pub const MARK_LEN: usize = 100;
+
+/// 22309 → `22,309`.
+pub fn thousands(n: u64) -> String {
+    let d = n.to_string();
+    let mut s = String::new();
+    for (i, ch) in d.chars().enumerate() {
+        if i > 0 && (d.len() - i).is_multiple_of(3) {
+            s.push(',');
+        }
+        s.push(ch);
+    }
+    s
+}
+
+fn size_text(bytes: u64) -> String {
+    match bytes {
+        0..=999 => format!("{bytes} B"),
+        1_000..=999_999 => format!("{:.0} KB", bytes as f64 / 1e3),
+        _ => format!("{:.1} MB", bytes as f64 / 1e6),
+    }
+}
+
 fn k(n: u64) -> String {
     match n {
         0..=9_999 => n.to_string(),
@@ -120,6 +155,9 @@ pub fn render(wb: &Workbook, a: &Analysis, o: &Opts) -> String {
         k(ng as u64),
         if ne > 0 { format!(" · {} error cells", k(ne)) } else { String::new() }
     );
+    if !wb.media.is_empty() {
+        let _ = writeln!(s, "{} image files saved in media/ ({})", wb.media.len(), size_text(wb.media.iter().map(|m| m.bytes).sum()));
+    }
     workbook_settings(&mut s, wb);
     let _ = writeln!(
         s,
@@ -522,6 +560,9 @@ fn cell_objects(s: &mut String, sh: &Sheet) {
                     let props: Vec<String> = o.props.iter().take(5).map(|(k, v)| format!("{k}={}", trunc(v, 30))).collect();
                     let _ = write!(e, " {{{}}}", props.join(", "));
                 }
+                if let Some(img) = o.target.as_ref().filter(|_| o.kind == "image") {
+                    let _ = write!(e, " · {img}");
+                }
                 e.trim_end().to_string()
             })
             .collect();
@@ -775,6 +816,9 @@ pub fn render_sheet(wb: &Workbook, a: &Analysis, si: usize, o: &Opts) -> String 
         if let Some(l) = &x.linked_cell {
             let _ = write!(t, " ⇄ {l}");
         }
+        if let Some(img) = &x.image {
+            let _ = write!(t, " · {img}");
+        }
         misc.push(t);
     }
     if sh.shapes.len() > 12 {
@@ -810,6 +854,7 @@ pub fn render_sheet(wb: &Workbook, a: &Analysis, si: usize, o: &Opts) -> String 
             let _ = writeln!(s, "+{} more", rich.len() - 8);
         }
     }
+    long_text(&mut s, sh);
     let notes: Vec<&Cell> = sh.cells.iter().filter(|c| c.note.is_some()).collect();
     if !notes.is_empty() {
         let _ = writeln!(s, "✎ notes ({})", notes.len());
@@ -831,6 +876,39 @@ pub fn render_sheet(wb: &Workbook, a: &Analysis, si: usize, o: &Opts) -> String 
         let _ = writeln!(s, "⇗ {} hyperlinks: {}", links.len(), hosts.iter().take(6).map(|(h, n)| format!("{h} ({n})")).collect::<Vec<_>>().join(", "));
     }
     s
+}
+
+/// Cells whose text is too long for the report to show, longest first, with
+/// how to read them in full.
+fn long_text(s: &mut String, sh: &Sheet) {
+    const LONG: usize = 300;
+    let mut long: Vec<(&Cell, usize)> = sh
+        .cells
+        .iter()
+        .filter_map(|c| {
+            let t = c.t.as_deref().or(match &c.v {
+                Value::Str(t) => Some(t.as_str()),
+                _ => None,
+            })?;
+            // Bytes are never fewer than chars: skip the count for short text.
+            let n = if t.len() > LONG { t.chars().count() } else { 0 };
+            (n > LONG).then_some((c, n))
+        })
+        .collect();
+    if long.is_empty() {
+        return;
+    }
+    long.sort_by(|a, b| b.1.cmp(&a.1).then((a.0.r, a.0.c).cmp(&(b.0.r, b.0.c))));
+    let first = crate::a1::cell_name(long[0].0.r, long[0].0.c);
+    let _ = writeln!(
+        s,
+        "✎ long text ({} cells over {LONG} chars); read one in full with `sheetgraph cells <dir> \"{}!{first}\"`",
+        long.len(),
+        crate::a1::quote_sheet(&sh.name)
+    );
+    let shown: Vec<String> = long.iter().take(10).map(|(c, n)| format!("{} {} chars", crate::a1::cell_name(c.r, c.c), thousands(*n as u64))).collect();
+    let more = if long.len() > 10 { format!(" +{} more", long.len() - 10) } else { String::new() };
+    let _ = writeln!(s, "{}{more}", shown.join(", "));
 }
 
 /// Render one formula family (groups sharing a shape) as one or two lines.
@@ -1072,8 +1150,7 @@ fn style_desc(st: &Style) -> String {
 // ---------------------------------------------------------------- blocks
 
 fn cell_text(c: &Cell, w: usize) -> String {
-    let t = c.display();
-    trunc(&t, w)
+    clip(&c.display(), w)
 }
 
 /// Small blocks: every non-empty cell, one line per row.
@@ -1397,11 +1474,11 @@ fn profile<'a>(wb: &Workbook, data: &[&'a Cell], group_at: &dyn Fn(u32, u32) -> 
         let mut v: Vec<_> = counts.into_iter().collect();
         v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
         if v.len() <= 8 && text_cells >= v.len() * 2 && text_cells > 3 && !more {
-            parts.push(format!("enum {}", v.iter().map(|(t, c)| format!("{}({c})", trunc(t, 24))).collect::<Vec<_>>().join(" ")));
+            parts.push(format!("enum {}", v.iter().map(|(t, c)| format!("{}({c})", clip(t, 24))).collect::<Vec<_>>().join(" ")));
         } else if v.len() == 1 && !more {
-            parts.push(format!("text \"{}\"", trunc(v[0].0, 30)));
+            parts.push(format!("text \"{}\"", clip(v[0].0, 30)));
         } else {
-            let eg: Vec<String> = v.iter().take(3).map(|(t, _)| format!("\"{}\"", trunc(t, 24))).collect();
+            let eg: Vec<String> = v.iter().take(3).map(|(t, _)| format!("\"{}\"", clip(t, 24))).collect();
             parts.push(format!("text {}{} distinct e.g. {}", if more { "over " } else { "" }, v.len(), eg.join(", ")));
         }
         sig.push('t');
@@ -1416,7 +1493,7 @@ fn profile<'a>(wb: &Workbook, data: &[&'a Cell], group_at: &dyn Fn(u32, u32) -> 
     }
     if n < 3 && formulas * 2 < n {
         // too few cells to profile meaningfully: show them
-        let vals: Vec<String> = data.iter().map(|c| format!("{}={}", crate::a1::cell_name(c.r, c.c), trunc(&c.display(), 24))).collect();
+        let vals: Vec<String> = data.iter().map(|c| format!("{}={}", crate::a1::cell_name(c.r, c.c), clip(&c.display(), 24))).collect();
         return (format!("few:{}", vals.join(",")), vals.join(" "));
     }
     let _ = n;

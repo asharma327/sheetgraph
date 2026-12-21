@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-21
+
 ### Added
 
 - Image files are saved to `<dir>/media/` (`--no-media` skips them) and listed in workbook.json.gz
